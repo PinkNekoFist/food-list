@@ -11,7 +11,9 @@ Optional. Once signed in, you can mark places as visited, rate whether they are 
 | See everyone's visited marks, ratings, notes and photos | Yes | Yes                       | No            |
 | Write their own                                         | Yes | Yes                       | No            |
 | Change someone else's                                   | No  | No                        | No            |
-| Add, change, delete and restore places                  | Yes | No                        | No            |
+| Add a place by pasting its link                         | Yes | Yes                       | No            |
+| Import places from a list                               | Yes | No                        | No            |
+| Change, delete and restore places                       | Yes | No                        | No            |
 | Add and remove friends, replace their passwords         | Yes | No                        | No            |
 
 Places you rate with a thumbs down (「拉」) are hidden from your own list and map, and nobody else is affected. Each press of the button at the top moves to the next setting: 「隱藏我不推薦」 uses only your own ratings (the default), 「隱藏有人不推薦」 hides a place if you or any friend rated it down, and off shows everything. Until a friend has saved something, there is only the first setting and off.
@@ -71,7 +73,7 @@ Until you do this, the places are in `places.json` and every new one has to be p
 
 ### Add places
 
-Sign in and press 「新增店家」. There are two ways:
+Sign in and press 「新增店家」. There are two ways (friends have only the first):
 
 | Way                      | How                                                                                                            |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------- |
@@ -140,7 +142,9 @@ Paste the password, press Enter, then Ctrl+D.
 
 If a friend forgets the password, press 「換密碼」; the old one stops working right away. 「移除」 deletes everything the friend wrote and cannot be undone.
 
-There can be up to 30 friends with up to 200 photos each.
+Friends who are signed in can press 「新增店家」 and add a place by pasting its link. It is public right away, without your approval. Only you can correct or delete it.
+
+There can be up to 30 friends, each with up to 200 added places and 200 photos.
 
 Tell your friends first that everyone who is signed in can read what they write, and that you can also see it in Cloudflare.
 

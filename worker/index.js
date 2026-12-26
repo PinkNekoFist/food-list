@@ -2,10 +2,10 @@
 // Everyone who is signed in can see all marks and notes, but can change only their own.
 //   GET /places               public: { ready, places, hidden }; until ready is true, the page uses places.json
 //   POST /places              owner: move places here { places, done }, in parts; done makes them the list in use
-//   PUT /places/<place>       owner: add or replace one place
+//   PUT /places/<place>       owner: add or replace one place; friends: add a new one, never replace
 //   PUT /places/<place>?change owner: change only the given fields of one place; null removes a field
 //   DELETE /places/<place>    owner: remove one place for good; { hidden } below can be undone
-//   GET /link?url=            owner: the full address behind a Google Maps short link
+//   GET /link?url=            signed in: the full address behind a Google Maps short link
 //   GET /marks                signed in: who I am, all users, marks and deleted places
 //   PUT /marks/<place>        signed in: change my { visited, rating, note }; the owner can also change { hidden }
 //   GET /list                 owner: { url, auto, last, waiting, skipped } of the Google Maps list to check
@@ -13,7 +13,7 @@
 //   POST /list                owner: check the list now; new places wait until the owner confirms them, and
 //                             places that were taken out of the list are marked for the owner to delete
 //   POST /list/add            owner: add waiting places { ids }, with the confirmed { cats, tags } of each
-//   POST /suggest             owner: suggest categories and tags for one place; the owner confirms them on the page
+//   POST /suggest             signed in: suggest categories and tags for one place, to confirm on the page
 //   POST /list/skip           owner: do not suggest places { ids } again, or { ids: [] } to forget all skipped ones
 //   GET /photos/<id>          signed in: one photo of a note, as Base64 text
 //   PUT /photos/<id>?place=   signed in: add a photo to my note
@@ -28,6 +28,7 @@ const MAX_FRIENDS = 30;
 const MAX_PHOTO = 700000; // Base64 characters, about 500 KB
 const MAX_PHOTOS = 6; // per user and place
 const MAX_FRIEND_PHOTOS = 200; // per friend, so nobody can fill the free database by accident
+const MAX_FRIEND_PLACES = 200; // per friend, counting places that were deleted later
 const MAX_PLACE = 500000; // characters, including a small photo
 const SHORT_LINKS = ['maps.app.goo.gl', 'goo.gl'];
 const GOOGLE = /^(www\.|maps\.)?google\.(com|[a-z]{2}|com?\.[a-z]{2})$/;
@@ -280,6 +281,69 @@ async function handlePlaces(request, db, id, change) {
     return { ok: true };
   }
   throw notFound();
+}
+
+// Friends can add places but not change them. Keep only known fields in the expected format, because one bad
+// place would be shown to everyone.
+function friendPlace(p, id) {
+  const text = (v, max) => typeof v === 'string' && v.length <= max;
+  const texts = (v, max) =>
+    Array.isArray(v) && v.length <= max && v.every((x) => text(x, 40) && x.trim());
+  const google = /^\d{1,20}$/.test(id); // otherwise the page made up an ID, as the link has none
+  if (!p || typeof p !== 'object' || p.id !== id || !(google || /^p[0-9a-z]{1,20}$/.test(id)))
+    throw badRequest();
+  const { name, url, placeId, lat, lng, city = '', cats, tags = [], note = '' } = p;
+  if (!text(name, 200) || !name.trim() || !text(city, 40) || !text(note, MAX_NOTE))
+    throw badRequest();
+  if (!texts(cats, 5) || !cats.length || !texts(tags, 10)) throw badRequest();
+  const place = { id, name: name.trim(), url: 'https://maps.google.com/?cid=' + id, cats, tags };
+  if (!google) {
+    const link = text(url, 2000) && URL.canParse(url) ? new URL(url) : null;
+    if (link?.protocol !== 'https:') throw badRequest();
+    if (!GOOGLE.test(link.hostname) && !SHORT_LINKS.includes(link.hostname)) throw badRequest();
+    place.url = link.href;
+  }
+  if (placeId !== undefined) {
+    if (!text(placeId, 300) || !/^[\w-]+$/.test(placeId)) throw badRequest();
+    place.placeId = placeId;
+  }
+  if (lat !== undefined || lng !== undefined) {
+    if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) throw badRequest();
+    if (typeof lat !== 'number' || typeof lng !== 'number') throw badRequest();
+    Object.assign(place, { lat, lng });
+  }
+  if (city.trim()) place.city = city.trim();
+  if (note.trim()) place.note = note.trim();
+  return { ...place, source: 'web' };
+}
+
+async function addAsFriend(request, db, me, id) {
+  const place = friendPlace(await readJson(request), id);
+  if (!(await ready(db))) throw new Refused(409, 'not_moved');
+  const known = db.prepare('SELECT 1 FROM places WHERE id = ?').bind(id);
+  if (await known.first()) throw new Refused(409, 'already_added');
+  await attachHours([place]);
+  const count = 'added:' + me;
+  const [added] = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO places (id, position, data)
+         SELECT ?, (SELECT COALESCE(MIN(position), 0) FROM places) - 1, ?
+         WHERE COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key = ?), 0) < ?
+         ON CONFLICT (id) DO NOTHING`,
+      )
+      .bind(id, JSON.stringify(place), count, MAX_FRIEND_PLACES),
+    // Count it only if the statement above added it.
+    db
+      .prepare(
+        `INSERT INTO settings (key, value) SELECT ?, '1' WHERE changes() = 1
+         ON CONFLICT (key) DO UPDATE SET value = CAST(value AS INTEGER) + 1`,
+      )
+      .bind(count),
+  ]);
+  if (!added.meta.changes)
+    throw new Refused(409, (await known.first()) ? 'already_added' : 'too_many_places');
+  return { ok: true };
 }
 
 // Browsers may not follow Google's short links themselves. Only Google addresses are ever opened.
@@ -784,6 +848,7 @@ async function handleUsers(request, db, id) {
       db.prepare('DELETE FROM users WHERE id = ?').bind(id),
       db.prepare('DELETE FROM marks WHERE user = ?').bind(id),
       db.prepare('DELETE FROM photos WHERE user = ?').bind(id),
+      db.prepare('DELETE FROM settings WHERE key = ?').bind('added:' + id),
     ]);
     return { ok: true };
   }
@@ -812,11 +877,16 @@ async function handle(request, env) {
     throw notFound();
   }
   if (area === 'photos') return handlePhoto(request, env.DB, me, id, searchParams.get('place'));
-  if (me !== OWNER) throw new Refused(403, 'owner_only');
-  if (area === 'places') return handlePlaces(request, env.DB, id, searchParams.has('change'));
   if (area === 'suggest' && method === 'POST' && !id) return suggest(env, await readJson(request));
-  if (area === 'list') return handleList(request, env.DB, id);
   if (area === 'link' && method === 'GET') return openLink(searchParams.get('url') || '');
+  const change = searchParams.has('change');
+  if (me !== OWNER) {
+    if (area === 'places' && method === 'PUT' && id && !change)
+      return addAsFriend(request, env.DB, me, id);
+    throw new Refused(403, 'owner_only');
+  }
+  if (area === 'places') return handlePlaces(request, env.DB, id, change);
+  if (area === 'list') return handleList(request, env.DB, id);
   if (area !== 'users') throw notFound();
   return handleUsers(request, env.DB, id);
 }

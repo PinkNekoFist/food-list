@@ -1204,6 +1204,8 @@ let me = NOBODY,
   rest = []; // the same marks as the server sent them
 // Places in Cloudflare can be changed by the signed-in owner, places.json by anyone in edit mode (as a draft).
 const canEdit = () => (cloud ? me.owner : EDIT);
+// Friends who are signed in can add places too, but not change them.
+const canAdd = () => (cloud ? !!key : EDIT);
 const mine = (p) => own.get(p.id) || BLANK;
 const theirs = (p) => others.get(p.id) || [];
 // Leave out places that I ('1') or anyone ('2') rated down, or nothing ('0'). This changes only my own view.
@@ -1278,6 +1280,8 @@ const REFUSED = {
   name_taken: '這個名字已經有人用了。',
   too_many_photos: '照片已經滿了。',
   too_many_friends: '朋友人數已經滿了。',
+  already_added: '這家店已經在名單裡了，請重新整理網頁。',
+  too_many_places: '你加入的店家數已經到上限了。',
   already_moved: '店家資料已經搬過了，請重新整理網頁。',
   not_moved: '請先把店家資料搬到 Cloudflare。',
   not_a_list: '這不是 Google 地圖清單的連結。',
@@ -2224,7 +2228,7 @@ function open(id, vals) {
   before = data.places.find((x) => x.id === id);
   armed = false;
   opened++;
-  $('ways').hidden = !cloud || !!id;
+  $('ways').hidden = !cloud || !!id || !me.owner;
   $('save').disabled = false;
   const p = data.places.find((x) => x.id === id);
   const v =
@@ -2277,11 +2281,11 @@ const repo = (() => {
   return `https://github.com/${m[1]}/${d && !/\.html$/.test(d) ? d : m[1] + '.github.io'}`;
 })();
 function editBar() {
-  $('add').hidden = !canEdit();
+  $('add').hidden = !canAdd();
   $('editbar').hidden = !EDIT || (cloud && me.owner);
   $('dl').hidden = cloud;
   if (cloud) {
-    $('editmsg').textContent = '只有名單主人登入後才能新增和修改店家。';
+    $('editmsg').textContent = '登入後可以新增店家，只有名單主人可以修改和刪除。';
     $('drop').hidden = $('up').hidden = true;
     return;
   }
@@ -2416,7 +2420,7 @@ $('f-url').oninput = () => {
   if (short && cloud && key) return (reading = openShort(u));
   if (/\/placelists\/list\/|!11m\d+!2s/.test(u) && !u.includes('/maps/place/')) {
     $('urlmsg').textContent =
-      '這是一份清單，不是一家店。' + (cloud ? '請改用上面的「從清單匯入」。' : '');
+      '這是一份清單，不是一家店。' + (cloud && me.owner ? '請改用上面的「從清單匯入」。' : '');
     return;
   }
   $('urlmsg').textContent = !u
@@ -2448,7 +2452,7 @@ $('f-url').oninput = () => {
   else if (!link.name || !link.pos || link.check) $('basics').hidden = false;
 };
 // Links shared from a phone are short, so the Worker looks up the full address.
-// ---- Suggested categories. The owner always confirms them before a place is added. ----
+// ---- Suggested categories. The person who adds a place always confirms them before a place is added. ----
 let suggesting = null; // the suggestion being made for the form, if any
 // The descriptions of the categories are the comments in config.js.
 let described = null;
