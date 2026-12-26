@@ -35,8 +35,8 @@ window.CONFIG = {
   // Optional. Leave it empty to use the free OpenStreetMap, which needs no key.
   // With a key, the page uses Google Maps and shows Google's photos and reviews.
   // First read docs/google-maps.en.md and set daily limits to avoid charges.
-  googleMapsKey: '',
-  googleListPhotos: true, // show Google photos in the list; false saves most of the quota
+  googleMapsKey: 'AIzaSyD52xi-8gF-c4I-kFYf_pr4RjefmIYEv2A',
+  googleListPhotos: false, // show Google photos in the list; false saves most of the quota
   language: 'zh-TW',
   region: 'TW',
 };
