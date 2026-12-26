@@ -193,6 +193,13 @@ dialog .chips button[aria-pressed='true'] {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
   column-gap: 36px;
 }
+#list .part {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 20px 0 12px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 700;
+}
 article {
   cursor: pointer;
 }
@@ -448,6 +455,9 @@ button.gd {
 #list.gon div.pic {
   margin-bottom: 101px;
 }
+#list.gon article:has(.nohours) div.pic {
+  margin-bottom: 133px; /* room for the open status from Google */
+}
 .gth {
   width: 160px;
   min-height: 208px;
@@ -472,6 +482,9 @@ button.gd {
 }
 .gt .act a:first-child {
   display: none;
+}
+.gt .nohours {
+  display: none; /* Google shows it below the photo */
 }
 #google:empty {
   display: none;

@@ -846,6 +846,8 @@ function gload(id) {
   d.setAttribute('orientation', 'vertical');
   q.setAttribute('place', byId(id).placeId);
   d.append(q, document.createElement('gmp-place-media'));
+  // Without saved hours, let Google show whether the place is open. This is the same request, so it costs nothing more.
+  if (!byId(id).hours) d.append(document.createElement('gmp-place-open-now-status'));
   d.style.colorScheme = dark() ? 'dark' : 'light';
   c.append(d);
   gthumb.set(id, c);
@@ -1150,7 +1152,7 @@ const COLOR = CFG.categories,
 const color = (c) =>
   `--c:var(--${HUES.includes(COLOR[c]) ? COLOR[c] : HUES[[...c].reduce((a, x) => a + x.codePointAt(0), 0) % HUES.length]})`;
 const card = (p, st = status(p)) =>
-  `<article data-card="${esc(p.id)}">${okPhoto(p.photo) ? `<button type="button" class="pic" data-pic="${esc(p.id)}" aria-label="放大 ${esc(p.name)} 的照片"><img src="${p.photo}" alt="" loading="lazy"></button>` : `<div class="pic" style="${color(p.cats[0])}" aria-hidden="true">${esc((p.tags[0] || '店家').slice(0, 4)).replace(/^(..)(.+)$/, '$1<br>$2')}</div>`}<div><h3><button type="button" aria-haspopup="true">${esc(p.name)}</button></h3><p>${esc([p.city, ...p.tags].filter(Boolean).join('・'))}${hasPos(p) ? `・<span class="dist">直線 ${far(p)}</span>` : ''}</p><p>${st ? `<span class="${st.open ? 'open' : ''}">${esc(st.text)}</span>` : '營業時間不明'}${p.price ? '・每人約 ' + esc(money(p.price)) : ''}</p>${rated(p) ? `<p>★ ${p.rate.toFixed(1)}（${esc(num(p.reviews || 0))}）</p>` : ''}${p.note ? `<p>${esc(p.note)}</p>` : ''}${brief(p)}<div class="act">${/^https:\/\//.test(p.url) ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">Google 地圖</a>` : ''}${route(p)}${EDIT && canEdit() ? `<button type="button" data-id="${esc(p.id)}" aria-label="編輯 ${esc(p.name)}">編輯</button>` : ''}</div></div></article>`;
+  `<article data-card="${esc(p.id)}">${okPhoto(p.photo) ? `<button type="button" class="pic" data-pic="${esc(p.id)}" aria-label="放大 ${esc(p.name)} 的照片"><img src="${p.photo}" alt="" loading="lazy"></button>` : `<div class="pic" style="${color(p.cats[0])}" aria-hidden="true">${esc((p.tags[0] || '店家').slice(0, 4)).replace(/^(..)(.+)$/, '$1<br>$2')}</div>`}<div><h3><button type="button" aria-haspopup="true">${esc(p.name)}</button></h3><p>${esc([p.city, ...p.tags].filter(Boolean).join('・'))}${hasPos(p) ? `・<span class="dist">直線 ${far(p)}</span>` : ''}</p><p>${st ? `<span class="${st.open ? 'open' : ''}">${esc(st.text)}</span>${p.price ? '・' : ''}` : `<span class="nohours">營業時間不明${p.price ? '・' : ''}</span>`}${p.price ? '每人約 ' + esc(money(p.price)) : ''}</p>${rated(p) ? `<p>★ ${p.rate.toFixed(1)}（${esc(num(p.reviews || 0))}）</p>` : ''}${p.note ? `<p>${esc(p.note)}</p>` : ''}${brief(p)}<div class="act">${/^https:\/\//.test(p.url) ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">Google 地圖</a>` : ''}${route(p)}${EDIT && canEdit() ? `<button type="button" data-id="${esc(p.id)}" aria-label="編輯 ${esc(p.name)}">編輯</button>` : ''}</div></div></article>`;
 const num = (n) => Number(n).toLocaleString('en-US'),
   rated = (p) => Number.isFinite(p.rate) && p.rate > 0;
 // Detail card for the selected dot, laid out like Google Maps. Rating, address, and phone are stored values, not live ones.
@@ -2137,11 +2139,11 @@ function draw() {
   const st = new Map(data.places.map((p) => [p, status(p)]));
   seen = sig();
   const k = q.trim().toLowerCase();
-  const hit = pool().filter(
+  let hit = pool().filter(
     (p) =>
       (!cat || p.cats.includes(cat)) &&
       (!city || p.city === city) &&
-      (!now || st.get(p)?.open) &&
+      (!now || !st.get(p) || st.get(p).open) && // null means the hours are not known
       (!prices.length || prices.includes(p.price)) &&
       (!visited || matches(mine(p))) &&
       (!onlyLeft || isLeft(p)) &&
@@ -2161,7 +2163,13 @@ function draw() {
           .includes(k)),
   );
   if (near) hit.sort((a, b) => (hasPos(a) ? km(a) : 1e9) - (hasPos(b) ? km(b) : 1e9));
-  $('count').textContent = hit.length + ' 家店';
+  // Places without saved hours cannot be checked, so list them after the open ones instead of leaving them out.
+  const unsure = now ? hit.filter((p) => !st.get(p)) : [],
+    known = hit.length - unsure.length;
+  if (unsure.length) hit = [...hit.filter((p) => st.get(p)), ...unsure];
+  $('count').textContent = unsure.length
+    ? `${known} 家營業中，${unsure.length} 家不確定`
+    : hit.length + ' 家店';
   $('clear').hidden = !(
     city ||
     cat ||
@@ -2174,7 +2182,14 @@ function draw() {
     bin
   );
   $('list').innerHTML =
-    hit.map((p) => card(p)).join('') ||
+    hit
+      .map(
+        (p, i) =>
+          (unsure.length && i === known
+            ? `<p class="part">這 ${unsure.length} 家沒有存營業時間，${G && CFG.googleListPhotos ? '請看照片下方 Google 的狀態' : '請先確認有沒有開'}。</p>`
+            : '') + card(p),
+      )
+      .join('') ||
     `<p>${esc(loadError || (data.places.length ? '沒有符合的店，換個標籤或清除篩選試試。' : '名單還是空的。在網址後面加上 ?edit 就能新增第一家店。'))}</p>`;
   gthumbs();
   shown = hit;
