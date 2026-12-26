@@ -3,8 +3,11 @@ window.CONFIG = {
   title: 'PinkNekoFist 的口袋名單',
 
   // Starting points for distances. To copy coordinates, right-click a spot in Google Maps.
-  // Set this to [] to use the center of all places.
-  startPoints: [{ name: '台南車站', lat: 22.9983, lng: 120.2135 }],
+  // The first one is the default. Set this to [] to use the center of all places.
+  startPoints: [
+    { name: '成大醫院', lat: 23.002, lng: 120.2196 },
+    { name: '台南車站', lat: 22.9983, lng: 120.2135 },
+  ],
 
   // Categories and their colors. The comment after each one says what belongs there; agents follow it when sorting.
   // Choose by what the place mainly sells. Categories not listed here get a color automatically.

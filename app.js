@@ -403,7 +403,7 @@ if (!Object.keys(SPOTS).length) {
     : { lat: 25.0478, lng: 121.517 };
 }
 let from = { name: Object.keys(SPOTS)[0], ...Object.values(SPOTS)[0] },
-  near = false,
+  near = true,
   picked = '',
   fitKey = null,
   shown = [];
