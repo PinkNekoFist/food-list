@@ -12,7 +12,8 @@ Optional. Once signed in, you can mark places as visited, rate whether they are 
 | Write their own                                         | Yes | Yes                       | No            |
 | Change someone else's                                   | No  | No                        | No            |
 | Add a place by pasting its link                         | Yes | Yes                       | No            |
-| Import places from a list                               | Yes | No                        | No            |
+| Import places from a list                               | Yes | Yes                       | No            |
+| Choose the lists that are checked regularly             | Yes | No                        | No            |
 | Change, delete and restore places                       | Yes | No                        | No            |
 | Add and remove friends, replace their passwords         | Yes | No                        | No            |
 
@@ -73,7 +74,7 @@ Until you do this, the places are in `places.json` and every new one has to be p
 
 ### Add places
 
-Sign in and press 「新增店家」. There are two ways (friends have only the first):
+Sign in and press 「新增店家」. There are two ways:
 
 | Way                      | How                                                                                                            |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------- |
@@ -93,20 +94,29 @@ The AI looks at the type, description, a few short review quotes and hours on Go
 - The AI can be wrong. When a place cannot be read, it does not guess and asks you to choose.
 - The note you wrote in the list is also given to Workers AI.
 
-### Check a Google Maps list
+### Check Google Maps lists
 
-Press 「新增店家」, then 「從清單匯入」. Paste the link of your list the first time:
+Press 「新增店家」, then 「從清單匯入」. Paste the link of a list and press 「加入並檢查」. You can add up to 10 lists, which are then checked together:
 
-- By hand: press 「現在檢查」 to see the new places in the list.
-- Automatically: tick 「每天自動檢查」 and press 「儲存設定」. The default is 21:00 in Taiwan every day. To change it, edit `crons` in `worker/wrangler.jsonc` and deploy again.
+- By hand: press 「現在檢查」 to see the new places in all lists.
+- Automatically: tick 「每天自動檢查全部清單」. The default is 21:00 in Taiwan every day. To change it, edit `crons` in `worker/wrangler.jsonc` and deploy again.
 
 New places wait for you to confirm them and are not public until then. The 「新增店家」 button shows how many are waiting. Press 「略過，不再列出」 for places you do not want; you can list them again later.
 
 Places deleted on the page are not listed again. Added places have only a name, location, categories and list note.
 
+#### Filter by list
+
+With two or more lists, their names appear at the top of the page. Press one to see only its places, and press it again to see all.
+
+- The names come from Google Maps. After you rename a list there, the next check updates it.
+- A place can be in several lists. Places you added by link are included if the list has them too.
+- The names of the lists and which added places they hold are public, so everyone can filter. The links of the lists and places you have not confirmed are not.
+- Press 「移除」 to stop checking a list. The places you added from it stay.
+
 #### When you remove a place from Google Maps
 
-Nothing is deleted automatically. A check marks places that were in the list before and that you have since removed from it on Google Maps, and their cards get a 「刪除」 button:
+Nothing is deleted automatically. A check marks places that were in a list before, that you have since removed from it on Google Maps and that are in no other list, and their cards get a 「刪除」 button:
 
 1. Find them with the 「已從清單移除」 filter.
 2. Open the card, press 「刪除」, then 「確定刪除？」.
@@ -114,7 +124,7 @@ Nothing is deleted automatically. A check marks places that were in the list bef
 
 Places added with 「在網頁加入」 and places that were already missing before the first check are never marked. Nothing new is marked when the list cannot be read completely or reaches the limit of 500 places.
 
-Lists and places are read through addresses Google does not document, so this may stop working. If it fails, 「上次檢查」 shows why.
+Lists and places are read through addresses Google does not document, so this may stop working. If it fails, the reason is shown below the list.
 
 ### Let your agent complete new places
 
@@ -142,7 +152,9 @@ Paste the password, press Enter, then Ctrl+D.
 
 If a friend forgets the password, press 「換密碼」; the old one stops working right away. 「移除」 deletes everything the friend wrote and cannot be undone.
 
-Friends who are signed in can press 「新增店家」 and add a place by pasting its link. It is public right away, without your approval. Only you can correct or delete it.
+Friends who are signed in can press 「新增店家」 and paste the link of a place or of their own list. What they add is public right away, without your approval. A friend's list is read only once: it is not checked again and does not appear in the list filter. If you want that, add the list yourself. Only you can correct or delete it.
+
+After signing in, the bottom of a place's card says who added it. People who are not signed in do not see this. Places from before this feature count as yours. After you remove a friend, the places they added stay, without a name.
 
 There can be up to 30 friends, each with up to 200 added places and 200 photos.
 

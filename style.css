@@ -138,6 +138,9 @@ select {
   gap: 8px;
   margin-top: 10px;
 }
+#inlists:empty {
+  display: none;
+}
 .chips button {
   padding: 4px 16px;
   border-radius: 22px;
@@ -898,6 +901,11 @@ footer a {
 .live .remove {
   order: 10;
 }
+.by {
+  display: block;
+  order: 11;
+  margin-top: 12px;
+}
 .remove p {
   margin: 0 0 8px;
 }
@@ -1004,21 +1012,27 @@ h1 {
 #pals p {
   margin: 4px 0 10px;
 }
-#pallist {
+#pallist,
+#mylists {
   margin: 0 0 16px;
   padding: 0;
   list-style: none;
 }
-#pallist li {
+#pallist li,
+#mylists li {
   display: flex;
   gap: 8px;
   align-items: center;
   padding: 6px 0;
   border-bottom: 1px solid var(--line);
 }
-#pallist span {
+#pallist span,
+#mylists span {
   flex: 1;
   overflow-wrap: anywhere;
+}
+#mylists small {
+  display: block;
 }
 #tagbox {
   margin-top: 16px;

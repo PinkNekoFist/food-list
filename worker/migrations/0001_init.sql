@@ -23,7 +23,7 @@ CREATE TABLE places (
   data TEXT NOT NULL -- one place as JSON, in the same format as in places.json
 );
 -- ('places', 'ready') means the places have been moved here and places.json is no longer used
--- 'list', 'auto', 'last', 'waiting', 'skipped', 'seen' and 'left' belong to the Google Maps list that is checked
+-- 'lists', 'auto', 'waiting', 'skipped' and 'left' belong to the Google Maps lists that are checked
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 CREATE TABLE photos (
