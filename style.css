@@ -387,6 +387,15 @@ label small {
 #gnote:empty {
   display: none;
 }
+/* Keep layout changes on the map from reaching the rest of the page. */
+.dots {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  contain: layout size;
+}
 .dots > * {
   position: absolute;
   margin: 0;

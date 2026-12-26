@@ -520,12 +520,19 @@ function mapFill() {
       ?.focus({ preventScroll: true });
 }
 // Always show every dot. Show a name only if it does not overlap another name or dot.
+// This runs often while the map moves, so measure the names only once: reading a width after changing a style
+// makes the browser lay out the whole page again.
 function mapPlace() {
   if (!map?.box || !marks.length) return;
+  const at = marks.map((m) => map.xy(m.p));
+  if (!at.every(Boolean)) return;
+  if (at.every((q, i) => q.x === marks[i].x && q.y === marks[i].y)) return;
+  const named = marks.filter((m) => m.lab && !m.w);
+  for (const m of named) m.lab.style.display = '';
+  for (const m of named) m.w = m.lab.offsetWidth;
   const boxes = [];
-  for (const m of marks) {
-    const q = map.xy(m.p);
-    if (!q) return;
+  for (const [i, m] of marks.entries()) {
+    const q = at[i];
     m.x = q.x;
     m.y = q.y;
     m.dot.style.left = q.x + 'px';
@@ -534,8 +541,7 @@ function mapPlace() {
   }
   for (const m of marks) {
     if (!m.lab) continue;
-    m.lab.style.display = '';
-    const w = m.lab.offsetWidth,
+    const w = m.w,
       a = m.on ? 12 : 8;
     let ok = false;
     for (const x of [m.x + a, m.x - a - w]) {
@@ -551,9 +557,14 @@ function mapPlace() {
         break;
       }
     }
-    if (!ok) m.lab.style.display = 'none';
+    m.lab.style.display = ok ? '' : 'none';
   }
 }
+// The page font arrives in parts after the first drawing and changes the widths.
+document.fonts?.addEventListener('loadingdone', () => {
+  for (const m of marks) m.w = m.x = undefined;
+  mapPlace();
+});
 function mapUse(m) {
   map = m;
   mapKey = '';
