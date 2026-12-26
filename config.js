@@ -36,7 +36,7 @@ window.CONFIG = {
   // With a key, the page uses Google Maps and shows Google's photos and reviews.
   // First read docs/google-maps.en.md and set daily limits to avoid charges.
   googleMapsKey: 'AIzaSyD52xi-8gF-c4I-kFYf_pr4RjefmIYEv2A',
-  googleListPhotos: false, // show Google photos in the list; false saves most of the quota
+  googleListPhotos: true, // show Google photos in the list; false saves most of the quota
   language: 'zh-TW',
   region: 'TW',
 };
