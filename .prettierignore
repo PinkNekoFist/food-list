@@ -1,0 +1,4 @@
+# Written by tools/store.py and the page's edit mode.
+places.json
+vendor/
+package-lock.json
