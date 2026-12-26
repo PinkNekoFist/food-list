@@ -1,6 +1,6 @@
 // Page settings. After you save a change, GitHub updates the page within a few minutes.
 window.CONFIG = {
-  title: '我的口袋名單',
+  title: 'PinkNekoFist 的口袋名單',
 
   // Starting points for distances. To copy coordinates, right-click a spot in Google Maps.
   // Set this to [] to use the center of all places.
