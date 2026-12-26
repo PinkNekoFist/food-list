@@ -1038,7 +1038,17 @@ h1 {
 #foundlist .plan {
   margin: 6px 0 0 28px;
 }
-#foundlist .plan > button {
+#foundlist .say {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 8px 12px;
+  border-left: 3px solid var(--link);
+  background: var(--bg);
+}
+#foundlist .say button {
+  flex: none;
   min-height: 32px;
   padding: 4px 10px;
 }

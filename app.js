@@ -1757,14 +1757,14 @@ let finds = [], // new places in the list window
   listBusy = false, // a change or an AI run started in the list window is still going
   editingRow = '', // ID of the place whose categories are being changed
   stopSorting = false;
-const plans = new Map(); // place ID -> { cats, tags, offered, problem }: suggestions, until the place is added
+const plans = new Map(); // place ID -> { cats, tags, offered, problem, mine }: suggestions, until the place is added
 function planBox(p, plan) {
   const open = editingRow === p.id,
     text =
       (plan.cats.join('・') || '未分類') + (plan.tags.length ? '｜' + plan.tags.join('・') : ''),
     chips = (kind, all) =>
       `<div class="chips" data-kind="${kind}">${all.map((v) => chip(v, 0, plan[kind].includes(v))).join('')}</div>`;
-  return `<div class="plan"><button type="button" class="quiet" data-plan aria-expanded="${open}">${esc(text)}${open ? '（完成）' : '（修改）'}</button>${plan.problem ? `<small>${esc(WHY[plan.problem] || plan.problem)}</small>` : ''}${
+  return `<div class="plan"><div class="say"><span>${plan.mine || plan.problem ? '分類：' : plan.cats.length ? 'AI 建議：' : 'AI 判斷不出來，先放'}<b>${esc(text)}</b></span><button type="button" class="quiet" data-plan aria-expanded="${open}">${open ? '完成' : '修改'}</button></div>${plan.problem ? `<small>${esc(WHY[plan.problem] || plan.problem)}</small>` : ''}${
     open
       ? `<p>大類，第一個選的是主要分類</p>${chips(
           'cats',
@@ -1925,6 +1925,16 @@ async function sortFound(ids, k) {
   } finally {
     $('foundstop').hidden = true;
   }
+  // The same button now adds the places, so show the suggestions first.
+  const first = ids.find((id) => plans.has(id));
+  if (!first) return '';
+  $('foundlist')
+    .querySelector(`[data-row="${CSS.escape(first)}"]`)
+    ?.scrollIntoView({ block: 'nearest' });
+  const failed = ids.filter(unsorted).length;
+  if (failed)
+    return `還沒加入。有 ${failed} 家沒有分類好，可以再按一次「讓 AI 分類」，或按「修改」自己選。`;
+  return '分類好了，還沒加入。請先看每家店下方的分類，要改就按「修改」，沒問題再按「確認加入」。';
 }
 $('foundstop').onclick = () => (stopSorting = true);
 $('foundlist').onclick = (e) => {
@@ -1941,6 +1951,7 @@ $('foundlist').onclick = (e) => {
       { kind } = b.parentNode.dataset;
     plan[kind] = plan[kind].includes(v) ? plan[kind].filter((c) => c !== v) : [...plan[kind], v];
     plan.problem = '';
+    plan.mine = true; // changed by the owner
   }
   const kind = b.parentNode.dataset.kind; // read before the row is drawn again
   drawRow(id);
@@ -1960,6 +1971,7 @@ const addTags = (box) => {
   if (!more.length) return;
   plan.tags = [...plan.tags, ...more];
   plan.problem = '';
+  plan.mine = true;
   plan.offered = [...new Set([...plan.offered, ...more])];
   drawRow(id);
 };
@@ -2015,8 +2027,8 @@ async function manage(work, area = 'pals', told = $('memsg')) {
   if (area === 'watch') listBusy = true;
   box.forEach((b) => (b.disabled = true));
   try {
-    await work(k);
-    told.textContent = '';
+    const note = await work(k); // some changes end with a message for the owner
+    told.textContent = typeof note === 'string' ? note : '';
   } catch (e) {
     told.textContent = e.message;
   }
