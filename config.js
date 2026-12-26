@@ -39,4 +39,9 @@ window.CONFIG = {
   googleListPhotos: true, // show Google photos in the list; false saves most of the quota
   language: 'zh-TW',
   region: 'TW',
+
+  // Optional. The address of your Cloudflare Worker, for visited marks, notes, friends who sign in
+  // and adding places on the page.
+  // See docs/sync.en.md. Leave it empty to turn these off.
+  syncUrl: 'https://food-list-sync.pinknekofist.workers.dev',
 };
