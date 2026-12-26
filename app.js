@@ -972,7 +972,7 @@ async function take(file) {
     if (j === job) $('msg').textContent = '這張照片讀不出來，請改用 JPG 或 PNG。';
   }
 }
-// Each place has categories (cats) and tags. A tag belongs to the category it appears with most often.
+// Each place has categories (cats) and tags. A category offers every tag its places use, so a tag can appear under several.
 const clean = (p) => {
   const o = {};
   for (const k of [
@@ -1034,17 +1034,12 @@ function saveDraft(places) {
   return store.set('draft', JSON.stringify({ base: marks0, places: places.map(clean) }));
 }
 function subs(cs) {
-  const m = new Map();
-  data.places.forEach((p) =>
-    p.tags.forEach((t) => {
-      const x = m.get(t) || new Map();
-      p.cats.forEach((c) => x.set(c, (x.get(c) || 0) + 1));
-      m.set(t, x);
-    }),
+  const used = new Set(
+    data.places.filter((p) => p.cats.some((c) => cs.includes(c))).flatMap((p) => p.tags),
   );
   return count('tags')
     .map((x) => x[0])
-    .filter((t) => cs.includes([...m.get(t)].sort((a, b) => b[1] - a[1])[0][0]));
+    .filter((t) => used.has(t));
 }
 const COLOR = CFG.categories,
   HUES = [
