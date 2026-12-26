@@ -433,6 +433,7 @@ const route = (p) =>
 let map = null,
   marks = [],
   mapKey = '',
+  placed = '', // what mapPlace last drew
   bounds = [],
   selId = '',
   selHtml = '',
@@ -488,6 +489,7 @@ function mapFill() {
   const b = map.box,
     keep = b.contains(document.activeElement) && document.activeElement.dataset.gid;
   marks = [];
+  placed = '';
   b.replaceChildren();
   const mk = (tag, c, t) => {
     const d = document.createElement(tag);
@@ -519,50 +521,75 @@ function mapFill() {
       .find((x) => x.dataset.gid === keep)
       ?.focus({ preventScroll: true });
 }
-// Always show every dot. Show a name only if it does not overlap another name or dot.
-// This runs often while the map moves, so measure the names only once: reading a width after changing a style
-// makes the browser lay out the whole page again.
+// Show every dot near the visible area, and a name only if it does not overlap another name or dot.
+// This runs often while the map moves, and phones are slow. So measure the names only once, move things with
+// "translate" and hide them with "visibility", because none of that makes the browser lay out the page again.
+const put = (el, x, y, left) =>
+  (el.style.translate = `calc(${x}px - ${left ? 0 : 50}%) calc(${y}px - 50%)`);
+const see = (el, on) => {
+  const v = on ? '' : 'hidden';
+  if (el.style.visibility !== v) el.style.visibility = v;
+};
 function mapPlace() {
   if (!map?.box || !marks.length) return;
-  const at = marks.map((m) => map.xy(m.p));
-  if (!at.every(Boolean)) return;
-  if (at.every((q, i) => q.x === marks[i].x && q.y === marks[i].y)) return;
+  const at = marks.map((m) => map.xy(m.p)),
+    v = map.view();
+  if (!v || !at.every(Boolean)) return;
+  const key = [at[0].x, at[0].y, at.at(-1).x, at.at(-1).y, ...v].map(Math.round).join();
+  if (key === placed) return;
+  placed = key;
   const named = marks.filter((m) => m.lab && !m.w);
-  for (const m of named) m.lab.style.display = '';
   for (const m of named) m.w = m.lab.offsetWidth;
-  const boxes = [];
+  // Keep one more screen on every side, so that dots are already there when the map is dragged.
+  const [w, h] = [v[2] - v[0], v[3] - v[1]],
+    near = [];
   for (const [i, m] of marks.entries()) {
-    const q = at[i];
-    m.x = q.x;
-    m.y = q.y;
-    m.dot.style.left = q.x + 'px';
-    m.dot.style.top = q.y + 'px';
-    boxes.push([q.x - 7, q.y - 7, q.x + 7, q.y + 7, m]);
-  }
-  for (const m of marks) {
-    if (!m.lab) continue;
-    const w = m.w,
-      a = m.on ? 12 : 8;
-    let ok = false;
-    for (const x of [m.x + a, m.x - a - w]) {
-      const c = [x, m.y - 10, x + w, m.y + 10];
-      if (
-        m.on ||
-        !boxes.some((b) => b[4] !== m && c[0] < b[2] && c[2] > b[0] && c[1] < b[3] && c[3] > b[1])
-      ) {
-        m.lab.style.left = x + 'px';
-        m.lab.style.top = m.y + 'px';
-        boxes.push([...c, {}]);
-        ok = true;
-        break;
-      }
+    const { x, y } = at[i],
+      on = x > v[0] - w && x < v[2] + w && y > v[1] - h && y < v[3] + h;
+    see(m.dot, on);
+    if (!on) {
+      if (m.lab) see(m.lab, false);
+      continue;
     }
-    m.lab.style.display = ok ? '' : 'none';
+    m.x = x;
+    m.y = y;
+    put(m.dot, x, y);
+    near.push(m);
+  }
+  // Compare only with what is in the same or the next cell, which is wider than any name.
+  const cells = new Map(),
+    cell = (n) => Math.floor(n / 200),
+    around = (c, f) => {
+      for (let i = cell(c[0]); i <= cell(c[2]); i++)
+        for (let j = cell(c[1]); j <= cell(c[3]); j++) if (f(i + ',' + j)) return true;
+      return false;
+    },
+    add = (c) =>
+      around(c, (k) => {
+        if (cells.has(k)) cells.get(k).push(c);
+        else cells.set(k, [c]);
+      }),
+    hits = (c, m) =>
+      around(c, (k) =>
+        cells
+          .get(k)
+          ?.some((b) => b[4] !== m && c[0] < b[2] && c[2] > b[0] && c[1] < b[3] && c[3] > b[1]),
+      );
+  for (const m of near) add([m.x - 7, m.y - 7, m.x + 7, m.y + 7, m]);
+  for (const m of near) {
+    if (!m.lab) continue;
+    const a = m.on ? 12 : 8,
+      x = [m.x + a, m.x - a - m.w].find((x) => m.on || !hits([x, m.y - 10, x + m.w, m.y + 10], m));
+    see(m.lab, x !== undefined);
+    if (x === undefined) continue;
+    put(m.lab, x, m.y, true);
+    add([x, m.y - 10, x + m.w, m.y + 10]);
   }
 }
 // The page font arrives in parts after the first drawing and changes the widths.
 document.fonts?.addEventListener('loadingdone', () => {
-  for (const m of marks) m.w = m.x = undefined;
+  for (const m of marks) m.w = 0;
+  placed = '';
   mapPlace();
 });
 function mapUse(m) {
@@ -622,6 +649,11 @@ async function osmStart(note = '') {
     mapUse({
       box,
       xy: (p) => m.latLngToLayerPoint([p.lat, p.lng]),
+      view: () => {
+        const { x, y } = m.containerPointToLayerPoint([0, 0]),
+          s = m.getSize();
+        return [x, y, x + s.x, y + s.y];
+      },
       fit: (P) =>
         m.fitBounds(
           P.map((p) => [p.lat, p.lng]),
@@ -730,6 +762,12 @@ async function mapStart() {
         theme: () => gm.setOptions({ styles: gstyle() }),
         guard: (x) => google.maps.OverlayView.preventMapHitsFrom(x),
         xy: (p) => o.getProjection()?.fromLatLngToDivPixel(new google.maps.LatLng(p.lat, p.lng)),
+        view: () => {
+          const r = o.getProjection(),
+            a = r?.fromContainerPixelToLatLng(new google.maps.Point(0, 0)),
+            q = a && r.fromLatLngToDivPixel(a);
+          return q && [q.x, q.y, q.x + el.clientWidth, q.y + el.clientHeight];
+        },
         fit: (P) => {
           const b = new google.maps.LatLngBounds();
           P.forEach((p) => b.extend({ lat: p.lat, lng: p.lng }));
@@ -746,6 +784,7 @@ async function mapStart() {
       if (map === me) mapPlace();
     };
     o.onRemove = () => me.box?.remove();
+    gm.addListener('idle', () => map === me && mapPlace()); // after dragging far, show the dots there
     o.setMap(gm);
     if (gdead) return;
     G = true;

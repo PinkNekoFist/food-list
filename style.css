@@ -398,11 +398,9 @@ label small {
 }
 .dots > * {
   position: absolute;
+  top: 0;
+  left: 0;
   margin: 0;
-}
-.gd,
-.gh {
-  translate: -50% -50%;
 }
 button.gd {
   min-height: 0;
@@ -410,9 +408,6 @@ button.gd {
 }
 .gd.on {
   z-index: 3;
-}
-.gl {
-  translate: 0 -50%;
 }
 .gd::after {
   content: '';
@@ -425,7 +420,6 @@ button.gd {
   border-radius: 50%;
   border: 1.5px solid var(--bg);
   background: var(--c);
-  box-shadow: 0 0 2px #0008;
   cursor: pointer;
 }
 .gd.on {
