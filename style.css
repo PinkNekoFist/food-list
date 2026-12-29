@@ -1361,8 +1361,17 @@ h1 {
 #state .br {
   flex-basis: 100%;
 }
-/* This hides places, so it is outlined, unlike the filters. The text color tells the setting:
-   mine is red, anyone's is blue, off is gray */
+/* Whose marks the buttons after it go by */
+#who {
+  width: auto;
+  max-width: 11em;
+  padding: 4px 10px 4px 14px;
+  border-color: var(--edge);
+  border-radius: 22px;
+  background: var(--chip);
+  text-overflow: ellipsis;
+}
+/* This hides places, so it is outlined, unlike the filters. The text is red while it is on */
 #state .hollow {
   background: none;
   border-color: var(--mute);
@@ -1370,9 +1379,6 @@ h1 {
 }
 #state .hollow[aria-pressed='true'] {
   color: var(--act);
-}
-#state .hollow.anyone[aria-pressed='true'] {
-  color: light-dark(#205ea6, #66a0c8);
 }
 /* Wide screens: the list on the left scrolls by itself, and the map on the right stays in view */
 @media (min-width: 1000px) {
@@ -1420,7 +1426,8 @@ h1 {
     margin-top: 8px;
   }
   #cats button,
-  #filters button {
+  #filters button,
+  #who {
     min-height: 38px;
     padding: 3px 13px;
     font-size: 15px;

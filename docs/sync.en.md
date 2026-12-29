@@ -17,7 +17,9 @@ Optional. Once signed in, you can mark places as visited, rate whether they are 
 | Change, delete and restore places                       | Yes | No                        | No            |
 | Add and remove friends, replace their passwords         | Yes | No                        | No            |
 
-Places you rate with a thumbs down (「拉」) are hidden from your own list and map, and nobody else is affected. Each press of the button at the top moves to the next setting: 「隱藏我不推薦」 uses only your own ratings (the default), 「隱藏有人不推薦」 hides a place if you or any friend rated it down, and off shows everything. Until a friend has saved something, there is only the first setting and off.
+Places you rate with a thumbs down (「拉」) are hidden from your own list and map, and nobody else is affected. To see them again, turn off 「隱藏不推薦」 at the top.
+
+Once friends can sign in, a menu in front of 「去過」 picks whose marks count: 「我」 (me), 「有人」 (anyone) or one friend. 「去過」 (been there), 「值得再訪」 (worth going again) and 「隱藏不推薦」 (hide the ones rated down) go by that choice, while 「還沒去」 (not yet) is always about you. With 「有人」, one person who has been there or rated the place is enough.
 
 Delete a place only to hide it from everyone. Once a place has been removed from your Google Maps list, its card ends with 「刪除」 (see [When you remove a place from Google Maps](#when-you-remove-a-place-from-google-maps)). To delete any other place, add `?edit` to the address, open the card and press 「從名單刪除」. Deleted places disappear from the page for everyone, but their data is kept and is still public.
 

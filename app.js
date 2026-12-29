@@ -1295,7 +1295,7 @@ let key = (SYNC && store.get('key')) || '',
 const NOBODY = { id: '', name: '', owner: false };
 let me = NOBODY,
   users = [], // everyone who can sign in
-  others = new Map(), // place ID -> [{ name, visited, note, photos }] from other people
+  others = new Map(), // place ID -> [{ user, name, visited, note, photos }] from other people
   rest = [], // the same marks as the server sent them
   added = null; // place ID -> ID of the friend who added it; places that are not in it are the owner's
 // Places in Cloudflare can be changed by the signed-in owner, places.json by anyone in edit mode (as a draft).
@@ -1304,14 +1304,23 @@ const canEdit = () => (cloud ? me.owner : EDIT);
 const canAdd = () => (cloud ? !!key : EDIT);
 const mine = (p) => own.get(p.id) || BLANK;
 const theirs = (p) => others.get(p.id) || [];
-// Leave out places that I ('1') or anyone ('2') rated down, or nothing ('0'). This changes only my own view.
-let hideBad = store.get('hidebad') || '1';
-const hiding = () => (hideBad === '2' && !others.size ? '1' : hideBad);
-const skipped = (p) =>
-  !bin &&
-  !onlyLeft &&
-  hiding() !== '0' &&
-  (mine(p).rating < 0 || (hiding() === '2' && theirs(p).some((m) => m.rating < 0)));
+// Whose marks the filters go by: mine (''), everyone's together ('*'), or those of the friend with this ID.
+// Older versions kept "everyone" as '2' in the setting that hides places.
+let who = store.get('who') || (store.get('hidebad') === '2' ? '*' : ''),
+  hideBad = store.get('hidebad') !== '0'; // leave out places rated down; this changes only my own view
+const friends = () => users.filter((u) => u.id !== me.id);
+const whose = () => (friends().some((u) => who === '*' || who === u.id) ? who : '');
+const marksOf = (p) => {
+  const w = whose();
+  if (!w) return [mine(p)];
+  return w === '*' ? [mine(p), ...theirs(p)] : theirs(p).filter((m) => m.user === w);
+};
+function setWho(v) {
+  who = v;
+  store.set('who', v);
+  store.set('hidebad', hideBad ? '1' : '0');
+}
+const skipped = (p) => !bin && !onlyLeft && hideBad && marksOf(p).some((m) => m.rating < 0);
 const pool = () => data.places.filter((p) => gone.has(p.id) === bin && !skipped(p));
 const nameOf = (id) => byId(id)?.name || '這家店';
 function useSaved() {
@@ -1338,7 +1347,7 @@ function readSaved(d) {
   others = new Map();
   for (const m of rest) {
     const name = users.find((u) => u.id === m.user)?.name;
-    if (name) others.set(m.id, [...(others.get(m.id) || []), { name, ...read(m) }]);
+    if (name) others.set(m.id, [...(others.get(m.id) || []), { user: m.user, name, ...read(m) }]);
   }
   useSaved();
 }
@@ -1453,6 +1462,7 @@ function setKey(k) {
     }
     shots.clear();
     visited = '';
+    setWho('');
     bin = false;
     store.set('gone', JSON.stringify([...gone]));
   }
@@ -1554,7 +1564,7 @@ const THUMB =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10.5v10H4.7A1.7 1.7 0 0 1 3 18.8v-6.6a1.7 1.7 0 0 1 1.7-1.7zM7 10.5l4.1-7.1c.2-.4.6-.6 1.1-.6a2.2 2.2 0 0 1 2.1 2.8l-1.1 3.9h5.3a2.4 2.4 0 0 1 2.3 3l-1.6 6.1a2.5 2.5 0 0 1-2.4 1.9H7z"/></svg>';
 const ONLY_GOOD = '值得再訪';
 const ONLY_LEFT = '已從清單移除';
-const HIDE_BAD = { 0: '隱藏我不推薦', 1: '隱藏我不推薦', 2: '隱藏有人不推薦' };
+const HIDE_BAD = '隱藏不推薦';
 const markButton = (p, act, text, more = '') =>
   `<button type="button" data-mark="${act}" data-of="${esc(p.id)}"${more}>${text}</button>`;
 function markBar(p) {
@@ -1599,7 +1609,13 @@ const shotBar = (photos) =>
         )
         .join('')}</div>`
     : '';
-const matches = (m) => ({ yes: m.visited, no: !m.visited, good: m.rating > 0 })[visited];
+// "Not yet" is always about me, whoever the menu says.
+const matches = (p) => {
+  if (visited === 'no') return !mine(p).visited;
+  const M = marksOf(p);
+  if (visited === 'good') return M.some((m) => m.rating > 0);
+  return M.some((m) => m.visited);
+};
 // Everyone's marks on one place, mine first. A rating already says the person has been there.
 const said = (p) =>
   [{ ...mine(p), name: '我', self: true }, ...theirs(p)].filter(
@@ -1768,7 +1784,7 @@ async function onMark(act, id) {
       { rating, visited: seenIt } = own.get(id) || BLANK;
     const done = await saveOrTell(id, rating === n ? { rating: 0 } : { visited: true, rating: n });
     if (done && rating !== n && skipped({ id }))
-      toast(`「${nameOf(id)}」已從清單隱藏，關掉上面的「${HIDE_BAD[hiding()]}」就看得到。`, () =>
+      toast(`「${nameOf(id)}」已從清單隱藏，關掉上面的「${HIDE_BAD}」就看得到。`, () =>
         saveOrTell(id, { visited: seenIt, rating }),
       );
   } else if (act === 'restore') {
@@ -2207,9 +2223,9 @@ function drawAccount() {
   if (!me.owner) return;
   $('myname').value = me.name;
   $('move').hidden = cloud;
-  const friends = users.filter((u) => u.id !== me.id);
+  const pals = friends();
   $('pallist').innerHTML =
-    friends
+    pals
       .map(
         (u) =>
           `<li><span>${esc(u.name)}</span><button type="button" class="quiet" data-rekey="${esc(u.id)}">換密碼</button><button type="button" class="quiet" data-remove="${esc(u.id)}">${removing === u.id ? '確定移除？' : '移除'}</button></li>`,
@@ -2303,13 +2319,24 @@ $('signout').onclick = () => {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && Date.now() - synced > 30000) sync();
 });
+// The menu that picks whose marks count, left out when nobody else can sign in.
+function whoMenu() {
+  const w = whose(),
+    option = (id, text) =>
+      `<option value="${esc(id)}"${id === w ? ' selected' : ''}>${esc(text)}</option>`;
+  return friends().length
+    ? `<select id="who" aria-label="看誰的紀錄">${option('', '我')}${option('*', '有人')}${friends()
+        .map((u) => option(u.id, u.name))
+        .join('')}</select>`
+    : '';
+}
 let seen = '';
 const sig = () => data.places.map((p) => status(p)?.text).join();
 function draw() {
   editBar();
   ownerBar();
   if (!me.owner || !gone.size) bin = false;
-  const anyGood = [...own.values()].some((m) => m.rating > 0);
+  const anyGood = data.places.some((p) => marksOf(p).some((m) => m.rating > 0));
   if (visited === 'good' && !anyGood) visited = '';
   const anyLeft = data.places.some(isLeft);
   if (!anyLeft) onlyLeft = false;
@@ -2348,21 +2375,21 @@ function draw() {
     ).join('');
   drawTags([...T].sort((a, b) => b[1] - a[1]));
   $('quick').innerHTML = chip('營業中', 0, now);
+  const br = '<i class="br"></i>'; // on narrow screens the menu and the buttons that follow it share a line
   $('state').innerHTML =
     PRICE.map((v) =>
       chip(v, 0, prices.includes(v)).replace('>' + esc(v), '>' + esc(money(v))),
     ).join('') +
     (key
-      ? chip('去過', 0, visited === 'yes') +
-        chip('還沒去', 0, visited === 'no') +
+      ? chip('還沒去', 0, visited === 'no') +
+        (friends().length ? br : '') +
+        whoMenu() +
+        chip('去過', 0, visited === 'yes') +
         (anyGood ? chip(ONLY_GOOD, 0, visited === 'good') : '') +
         (anyLeft ? chip(ONLY_LEFT, 0, onlyLeft) : '') +
         (me.owner && gone.size ? chip('已刪除', 0, bin) : '') +
-        '<i class="br"></i>' +
-        chip(HIDE_BAD[hiding()], 0, hiding() !== '0').replace(
-          '<button',
-          `<button class="hollow${hiding() === '2' ? ' anyone' : ''}"`,
-        )
+        (friends().length ? '' : br) +
+        chip(HIDE_BAD, 0, hideBad).replace('<button', '<button class="hollow"')
       : '');
   const st = new Map(data.places.map((p) => [p, status(p)]));
   seen = sig();
@@ -2374,7 +2401,7 @@ function draw() {
       (!inList || L.get(inList).has(p.id)) &&
       (!now || !st.get(p) || st.get(p).open) && // null means the hours are not known
       (!prices.length || prices.includes(p.price)) &&
-      (!visited || matches(mine(p))) &&
+      (!visited || matches(p)) &&
       (!onlyLeft || isLeft(p)) &&
       (!tags.length || tags.some((t) => p.tags.includes(t))) &&
       (!k ||
@@ -2401,7 +2428,7 @@ function draw() {
     (unsure.length ? `${known} 家營業中，${unsure.length} 家不確定` : hit.length + ' 家店');
   // On narrow screens these filters are folded away, so tell how many are on.
   const folded =
-    tags.length + prices.length + [inList, visited, onlyLeft, bin].filter(Boolean).length;
+    tags.length + prices.length + [inList, visited, whose(), onlyLeft, bin].filter(Boolean).length;
   $('filteropen').textContent = '篩選' + (folded ? `（${folded}）` : '');
   $('clear').hidden = !(
     city ||
@@ -2412,6 +2439,7 @@ function draw() {
     now ||
     prices.length ||
     visited ||
+    whose() ||
     onlyLeft ||
     bin
   );
@@ -2429,7 +2457,20 @@ function draw() {
   shown = hit;
   drawFrom();
   $('near').setAttribute('aria-pressed', near);
-  const fk = [city, inList, cat, tags, k, now, prices, visited, onlyLeft, bin, hiding()].join('|');
+  const fk = [
+    city,
+    inList,
+    cat,
+    tags,
+    k,
+    now,
+    prices,
+    visited,
+    onlyLeft,
+    bin,
+    whose(),
+    hideBad,
+  ].join('|');
   // On wide screens the list scrolls by itself, so a new filter or order starts at its beginning.
   if (listKey !== fk + near) $('list').scrollTop = 0;
   listKey = fk + near;
@@ -3024,10 +3065,9 @@ $('quick').onclick = $('state').onclick = (e) => {
   else if (v === '去過') visited = visited === 'yes' ? '' : 'yes';
   else if (v === '還沒去') visited = visited === 'no' ? '' : 'no';
   else if (v === ONLY_GOOD) visited = visited === 'good' ? '' : 'good';
-  else if (Object.values(HIDE_BAD).includes(v)) {
-    // One button, three steps: mine, anyone's, off. Without friends' records there is no "anyone".
-    hideBad = { 0: '1', 1: others.size ? '2' : '0', 2: '0' }[hiding()];
-    store.set('hidebad', hideBad);
+  else if (v === HIDE_BAD) {
+    hideBad = !hideBad;
+    setWho(whose());
   } else if (v === ONLY_LEFT) {
     onlyLeft = !onlyLeft;
     if (onlyLeft) bin = false;
@@ -3037,6 +3077,11 @@ $('quick').onclick = $('state').onclick = (e) => {
   } else prices = prices.includes(v) ? prices.filter((x) => x !== v) : [...prices, v];
   draw();
   refocus(v === '營業中' ? 'quick' : 'state', v);
+};
+$('state').onchange = (e) => {
+  setWho(e.target.value);
+  draw();
+  $('who').focus();
 };
 setInterval(() => {
   if (!$('dlg').open && sig() !== seen) draw();
@@ -3057,6 +3102,7 @@ $('clear').onclick = () => {
   now = false;
   prices = [];
   visited = '';
+  if (whose()) setWho('');
   onlyLeft = bin = false;
   q = $('q').value = '';
   draw();
