@@ -137,6 +137,8 @@ let city = '',
   inList = '',
   cat = '',
   tags = [],
+  tagsOpen = false, // the tag panel is folded away until it is asked for
+  allTags = false, // also list the tags that few places use
   q = '',
   now = false,
   prices = [],
@@ -146,7 +148,7 @@ let city = '',
 $('root').innerHTML =
   `<header><div class="top"><h1></h1><div class="tools"><button type="button" class="quiet" id="owner" hidden></button><button type="button" class="quiet" id="mode"></button><button type="button" id="add" hidden>新增店家</button></div></div>
 <input id="q" type="search" placeholder="搜尋店名、標籤或備註" aria-label="搜尋">
-<div class="chips" id="cats" role="group" aria-label="大類"></div><div class="chips" id="tags" role="group" aria-label="細項"></div><div class="chips" id="state" role="group" aria-label="營業狀態與每人價格"></div><div class="chips" id="cities" role="group" aria-label="地區"></div><div class="chips" id="inlists" role="group" aria-label="Google 地圖清單"></div></header>
+<div class="chips" id="cats" role="group" aria-label="大類"></div><div id="tagbar"><button type="button" class="quiet" id="tagopen" aria-expanded="false" aria-controls="tags"></button><div class="chips" id="tags" role="group" aria-label="標籤" hidden></div></div><div class="chips" id="state" role="group" aria-label="營業狀態與每人價格"></div><div class="chips" id="cities" role="group" aria-label="地區"></div><div class="chips" id="inlists" role="group" aria-label="Google 地圖清單"></div></header>
 <main><div id="editbar" hidden><strong id="editmsg" role="status"></strong><div class="tools"><button type="button" id="dl">下載 places.json</button><a id="up" target="_blank" rel="noopener" hidden>上傳到 GitHub</a><button type="button" class="quiet" id="drop">放棄修改</button></div></div><div class="from"><label>出發點<select id="from"></select></label><button type="button" class="quiet" id="gps">用我的位置</button><small id="gpsmsg" role="status">也可以直接點地圖上的位置</small></div>
 <p id="gnote" role="status"></p><div id="map" role="group" aria-label="店家地圖"></div><div id="sel" aria-live="polite"></div>
 <div class="bar"><strong id="count" aria-live="polite"></strong><div class="tools"><button type="button" class="quiet" id="near" aria-pressed="false">由近到遠</button><button class="quiet" id="clear">清除篩選</button></div></div><div id="list"></div></main><footer><a href="privacy.html">隱私與資料來源</a></footer>
@@ -1179,6 +1181,31 @@ if (drafted && JSON.stringify(data.places.map(clean)) === JSON.stringify(publish
 function saveDraft(places) {
   return store.set('draft', JSON.stringify({ base: marks0, places: places.map(clean) }));
 }
+const TAGS_FIRST = 24; // the most used tags, listed before the others are asked for
+const tagChip = (t, n = 0) =>
+  `<button type="button" data-tag="${esc(t)}" aria-pressed="${tags.includes(t)}">#${esc(t)}${n ? ' ' + n : ''}</button>`;
+function drawTags(used) {
+  const open = tagsOpen && used.length > 0,
+    listed = used.filter(([t], i) => allTags || i < TAGS_FIRST || tags.includes(t)),
+    rest = used.length - listed.length;
+  $('tagbar').hidden = !used.length;
+  $('tagopen').textContent = '篩選標籤' + (tags.length ? `（已選 ${tags.length}）` : '');
+  $('tagopen').setAttribute('aria-expanded', open);
+  $('tags').hidden = !open;
+  $('tags').innerHTML = !open
+    ? ''
+    : listed.map(([t, n]) => tagChip(t, n)).join('') +
+      (rest
+        ? `<button type="button" class="link" data-all>其他 ${rest} 個標籤</button>`
+        : allTags && used.length > TAGS_FIRST
+          ? '<button type="button" class="link" data-all>只看常用標籤</button>'
+          : '') +
+      (tags.length ? '<button type="button" class="link" data-none>清除標籤</button>' : '');
+}
+function pickTag(t) {
+  tags = tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t];
+  draw();
+}
 function subs(cs) {
   const used = new Set(
     pool()
@@ -1208,7 +1235,7 @@ const COLOR = CFG.categories,
 const color = (c) =>
   `--c:var(--${HUES.includes(COLOR[c]) ? COLOR[c] : HUES[[...c].reduce((a, x) => a + x.codePointAt(0), 0) % HUES.length]})`;
 const card = (p, st = status(p)) =>
-  `<article data-card="${esc(p.id)}">${okPhoto(p.photo) ? `<button type="button" class="pic" data-pic="${esc(p.id)}" aria-label="放大 ${esc(p.name)} 的照片"><img src="${p.photo}" alt="" loading="lazy"></button>` : `<div class="pic" style="${color(p.cats[0])}" aria-hidden="true">${esc((p.tags[0] || '店家').slice(0, 4)).replace(/^(..)(.+)$/, '$1<br>$2')}</div>`}<div><h3><button type="button" aria-haspopup="true">${esc(p.name)}</button></h3><p>${esc([p.city, ...p.tags].filter(Boolean).join('・'))}${hasPos(p) ? `・<span class="dist">直線 ${far(p)}</span>` : ''}</p><p>${st ? `<span class="${st.open ? 'open' : ''}">${esc(st.text)}</span>${p.price ? '・' : ''}` : `<span class="nohours">營業時間不明${p.price ? '・' : ''}</span>`}${p.price ? '每人約 ' + esc(money(p.price)) : ''}</p>${rated(p) ? `<p>★ ${p.rate.toFixed(1)}（${esc(num(p.reviews || 0))}）</p>` : ''}${p.note ? `<p>${esc(p.note)}</p>` : ''}${brief(p)}<div class="act">${/^https:\/\//.test(p.url) ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">Google 地圖</a>` : ''}${route(p)}${EDIT && canEdit() ? `<button type="button" data-id="${esc(p.id)}" aria-label="編輯 ${esc(p.name)}">編輯</button>` : ''}</div></div></article>`;
+  `<article data-card="${esc(p.id)}">${okPhoto(p.photo) ? `<button type="button" class="pic" data-pic="${esc(p.id)}" aria-label="放大 ${esc(p.name)} 的照片"><img src="${p.photo}" alt="" loading="lazy"></button>` : `<div class="pic" style="${color(p.cats[0])}" aria-hidden="true">${esc((p.tags[0] || '店家').slice(0, 4)).replace(/^(..)(.+)$/, '$1<br>$2')}</div>`}<div><h3><button type="button" aria-haspopup="true">${esc(p.name)}</button></h3><p>${esc(p.city)}${hasPos(p) ? `${p.city ? '・' : ''}<span class="dist">直線 ${far(p)}</span>` : ''}</p>${p.tags.length ? `<div class="cardtags">${p.tags.map((t) => tagChip(t)).join('')}</div>` : ''}<p>${st ? `<span class="${st.open ? 'open' : ''}">${esc(st.text)}</span>${p.price ? '・' : ''}` : `<span class="nohours">營業時間不明${p.price ? '・' : ''}</span>`}${p.price ? '每人約 ' + esc(money(p.price)) : ''}</p>${rated(p) ? `<p>★ ${p.rate.toFixed(1)}（${esc(num(p.reviews || 0))}）</p>` : ''}${p.note ? `<p>${esc(p.note)}</p>` : ''}${brief(p)}<div class="act">${/^https:\/\//.test(p.url) ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">Google 地圖</a>` : ''}${route(p)}${EDIT && canEdit() ? `<button type="button" data-id="${esc(p.id)}" aria-label="編輯 ${esc(p.name)}">編輯</button>` : ''}</div></div></article>`;
 const num = (n) => Number(n).toLocaleString('en-US'),
   rated = (p) => Number.isFinite(p.rate) && p.rate > 0;
 // Detail card for the selected dot, laid out like Google Maps. Rating, address, and phone are stored values, not live ones.
@@ -2278,8 +2305,11 @@ function draw() {
   const K = count('cats'),
     C = count('city');
   if (!K.some((x) => x[0] === cat)) cat = '';
-  const S = cat ? subs([cat]) : [];
-  tags = tags.filter((t) => S.includes(t));
+  // Tags of the chosen category, or all of them, with the most used first.
+  const T = new Map();
+  for (const p of pool())
+    if (!cat || p.cats.includes(cat)) for (const t of p.tags) T.set(t, (T.get(t) || 0) + 1);
+  tags = tags.filter((t) => T.has(t));
   if (!C.some((x) => x[0] === city)) city = '';
   // Lists with the same name are shown as one. With a single list there is nothing to choose.
   const L = new Map();
@@ -2297,7 +2327,7 @@ function draw() {
     K.map(([v, n]) => chip(v, n, v === cat).replace('<button', `<button style="${color(v)}"`)).join(
       '',
     );
-  $('tags').innerHTML = S.length > 1 ? S.map((v) => chip(v, 0, tags.includes(v))).join('') : '';
+  drawTags([...T].sort((a, b) => b[1] - a[1]));
   $('state').innerHTML =
     chip('營業中', 0, now) +
     PRICE.map((v) =>
@@ -2347,9 +2377,9 @@ function draw() {
   const unsure = now ? hit.filter((p) => !st.get(p)) : [],
     known = hit.length - unsure.length;
   if (unsure.length) hit = [...hit.filter((p) => st.get(p)), ...unsure];
-  $('count').textContent = unsure.length
-    ? `${known} 家營業中，${unsure.length} 家不確定`
-    : hit.length + ' 家店';
+  $('count').textContent =
+    (tags.length ? tags.map((t) => '#' + t).join('、') + '：' : '') +
+    (unsure.length ? `${known} 家營業中，${unsure.length} 家不確定` : hit.length + ' 家店');
   $('clear').hidden = !(
     city ||
     inList ||
@@ -2862,6 +2892,13 @@ for (const [box, f] of [
   };
 $('list').onclick = $('sel').onclick = (e) => {
   if (e.target.closest('#shut')) return shut();
+  const tag = e.target.closest('[data-tag]');
+  if (tag) {
+    pickTag(tag.dataset.tag);
+    // The list is a different one now, so show its beginning.
+    $('count').scrollIntoView({ block: 'center' });
+    return;
+  }
   const n = e.target.closest('[data-turn]');
   if (n) {
     const d = n.dataset.turn;
@@ -2914,7 +2951,6 @@ $('cats').onclick = (e) => {
   if (b) {
     const v = b.dataset.v;
     cat = v === cat ? '' : v;
-    tags = [];
     draw();
     refocus('cats', v);
   }
@@ -2936,14 +2972,23 @@ $('inlists').onclick = (e) => {
     refocus('inlists', v);
   }
 };
+$('tagopen').onclick = () => {
+  tagsOpen = !tagsOpen;
+  draw();
+};
 $('tags').onclick = (e) => {
   const b = e.target.closest('button');
-  if (b) {
-    const v = b.dataset.v;
-    tags = !v ? [] : tags.includes(v) ? tags.filter((t) => t !== v) : [...tags, v];
+  if (!b) return;
+  const { tag } = b.dataset;
+  if (tag) pickTag(tag);
+  else {
+    if ('all' in b.dataset) allTags = !allTags;
+    else tags = [];
     draw();
-    refocus('tags', v);
   }
+  // The pressed button was drawn again, or is gone.
+  const same = tag ? `[data-tag="${CSS.escape(tag)}"]` : '[data-all]';
+  ($('tags').querySelector(same) || $('tagopen')).focus({ preventScroll: true });
 };
 $('state').onclick = (e) => {
   const b = e.target.closest('button');

@@ -149,12 +149,63 @@ select {
   border: 1px solid transparent;
   font-weight: 400;
 }
+#tagbar {
+  margin-top: 10px;
+}
+#tagopen::after {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 2px 3px 9px;
+  border: solid;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+#tagopen[aria-expanded='true']::after {
+  margin-bottom: -1px;
+  transform: rotate(225deg);
+}
+#tags {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+#tags[hidden] {
+  display: none;
+}
+#tags button {
+  padding: 4px 12px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+#tags .link {
+  background: none;
+  text-decoration: underline;
+}
+.cardtags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+}
+.cardtags button {
+  min-height: 32px;
+  padding: 2px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: light-dark(#f2f0e5, #343331);
+  color: var(--mute);
+  font-size: 14px;
+  font-weight: 400;
+}
 dialog .chips button {
   background: var(--line);
 }
 #near[aria-pressed='true'],
 .chips button[aria-pressed='true'],
 #tags button[aria-pressed='true'],
+.cardtags button[aria-pressed='true'],
 dialog .chips button[aria-pressed='true'] {
   background: var(--act);
   border-color: var(--act);
@@ -176,13 +227,6 @@ dialog .chips button[aria-pressed='true'] {
 }
 #cats button[aria-pressed='true']::before {
   background: currentColor;
-}
-#tags:empty {
-  display: none;
-}
-#tags button {
-  background: none;
-  border-color: currentColor;
 }
 .bar {
   display: flex;
