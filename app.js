@@ -148,7 +148,8 @@ let city = '',
 $('root').innerHTML =
   `<header><div class="top"><h1></h1><div class="tools"><button type="button" class="quiet" id="owner" hidden></button><button type="button" class="quiet" id="mode"></button><button type="button" id="add" hidden>新增店家</button></div></div>
 <input id="q" type="search" placeholder="搜尋店名、標籤或備註" aria-label="搜尋">
-<div class="chips" id="cats" role="group" aria-label="大類"></div><div id="tagbar"><button type="button" class="quiet" id="tagopen" aria-expanded="false" aria-controls="tags"></button><div class="chips" id="tags" role="group" aria-label="標籤" hidden></div></div><div class="chips" id="state" role="group" aria-label="營業狀態與每人價格"></div><div class="chips" id="cities" role="group" aria-label="地區"></div><div class="chips" id="inlists" role="group" aria-label="Google 地圖清單"></div></header>
+<div class="chips" id="cats" role="group" aria-label="大類"></div><div id="filters"><button type="button" class="quiet" id="filteropen" aria-expanded="false" aria-controls="morefilters"></button><div class="chips" id="quick" role="group" aria-label="營業狀態"></div>
+<div id="morefilters"><div class="chips" id="state" role="group" aria-label="每人價格與紀錄"></div><div class="chips" id="cities" role="group" aria-label="地區"></div><div class="chips" id="inlists" role="group" aria-label="Google 地圖清單"></div><button type="button" class="quiet" id="tagopen" aria-expanded="false" aria-controls="tags"></button><div class="chips" id="tags" role="group" aria-label="標籤" hidden></div></div></div></header>
 <main><div id="editbar" hidden><strong id="editmsg" role="status"></strong><div class="tools"><button type="button" id="dl">下載 places.json</button><a id="up" target="_blank" rel="noopener" hidden>上傳到 GitHub</a><button type="button" class="quiet" id="drop">放棄修改</button></div></div><div class="from"><label>出發點<select id="from"></select></label><button type="button" class="quiet" id="gps">用我的位置</button><small id="gpsmsg" role="status">也可以直接點地圖上的位置</small></div>
 <p id="gnote" role="status"></p><div id="map" role="group" aria-label="店家地圖"></div><div id="sel" aria-live="polite"></div>
 <div class="bar"><strong id="count" aria-live="polite"></strong><div class="tools"><button type="button" class="quiet" id="near" aria-pressed="false">由近到遠</button><button class="quiet" id="clear">清除篩選</button></div></div><div id="list"></div></main><footer><a href="privacy.html">隱私與資料來源</a></footer>
@@ -1188,7 +1189,7 @@ function drawTags(used) {
   const open = tagsOpen && used.length > 0,
     listed = used.filter(([t], i) => allTags || i < TAGS_FIRST || tags.includes(t)),
     rest = used.length - listed.length;
-  $('tagbar').hidden = !used.length;
+  $('tagopen').hidden = !used.length;
   $('tagopen').textContent = '篩選標籤' + (tags.length ? `（已選 ${tags.length}）` : '');
   $('tagopen').setAttribute('aria-expanded', open);
   $('tags').hidden = !open;
@@ -2321,15 +2322,18 @@ function draw() {
       : [...L]
           .map(([v, ids]) => chip(v, pool().filter((p) => ids.has(p.id)).length, v === inList))
           .join('');
-  $('cities').innerHTML = chip('', 0, !city) + C.map(([v, n]) => chip(v, n, v === city)).join('');
+  $('cities').innerHTML =
+    C.length < 2 && !city ? '' : C.map(([v, n]) => chip(v, n, v === city)).join('');
   $('cats').innerHTML =
     chip('', 0, !cat) +
-    K.map(([v, n]) => chip(v, n, v === cat).replace('<button', `<button style="${color(v)}"`)).join(
-      '',
-    );
+    K.map(([v, n]) =>
+      chip(v, 0, v === cat)
+        .replace('<button', `<button style="${color(v)}"`)
+        .replace('</button>', ` <small>${n}</small></button>`),
+    ).join('');
   drawTags([...T].sort((a, b) => b[1] - a[1]));
+  $('quick').innerHTML = chip('營業中', 0, now);
   $('state').innerHTML =
-    chip('營業中', 0, now) +
     PRICE.map((v) =>
       chip(v, 0, prices.includes(v)).replace('>' + esc(v), '>' + esc(money(v))),
     ).join('') +
@@ -2380,6 +2384,10 @@ function draw() {
   $('count').textContent =
     (tags.length ? tags.map((t) => '#' + t).join('、') + '：' : '') +
     (unsure.length ? `${known} 家營業中，${unsure.length} 家不確定` : hit.length + ' 家店');
+  // On narrow screens these filters are folded away, so tell how many are on.
+  const folded =
+    tags.length + prices.length + [city, inList, visited, onlyLeft, bin].filter(Boolean).length;
+  $('filteropen').textContent = '篩選' + (folded ? `（${folded}）` : '');
   $('clear').hidden = !(
     city ||
     inList ||
@@ -2958,7 +2966,7 @@ $('cats').onclick = (e) => {
 $('cities').onclick = (e) => {
   const b = e.target.closest('button');
   if (b) {
-    city = b.dataset.v;
+    city = b.dataset.v === city ? '' : b.dataset.v;
     draw();
     refocus('cities', b.dataset.v);
   }
@@ -2990,7 +2998,11 @@ $('tags').onclick = (e) => {
   const same = tag ? `[data-tag="${CSS.escape(tag)}"]` : '[data-all]';
   ($('tags').querySelector(same) || $('tagopen')).focus({ preventScroll: true });
 };
-$('state').onclick = (e) => {
+$('filteropen').onclick = () => {
+  const open = $('filters').classList.toggle('unfolded');
+  $('filteropen').setAttribute('aria-expanded', open);
+};
+$('quick').onclick = $('state').onclick = (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const v = b.dataset.v;
@@ -3010,7 +3022,7 @@ $('state').onclick = (e) => {
     if (bin) onlyLeft = false;
   } else prices = prices.includes(v) ? prices.filter((x) => x !== v) : [...prices, v];
   draw();
-  refocus('state', v);
+  refocus(v === '營業中' ? 'quick' : 'state', v);
 };
 setInterval(() => {
   if (!$('dlg').open && sig() !== seen) draw();

@@ -87,7 +87,7 @@ Look for the name, address, phone number, opening hours, price, and whether it h
   - Low-cost places where one rice dish makes a full meal for one: "便當簡餐" (bento and simple meals). Low-cost Japanese rice bowls or curry: `["日式", "便當簡餐"]`.
   - Small rice bowls, such as lard rice, braised pork rice, and savory sticky rice: "小吃" (street food).
   - Places where you cook at your own table: "火鍋・燒肉" (hot pot and yakiniku). Places where the kitchen grills the food: "串燒" (skewers).
-  - Stir-fry places: "便當簡餐" if they mainly sell fried rice and other single plates, or "中式・港式" (Chinese) if people mainly share dishes.
+  - Stir-fry places: "便當簡餐" if they mainly sell fried rice and other single plates, or "中式" (Chinese) if people mainly share dishes.
   - Places that focus on brunch: "早午餐" only, even if they sell pasta or burgers. Add "西式" (Western) only if both are signature items.
 - If `config.js` has "宵夜" (late night): for places open past 23:00, add "宵夜" at the end, such as `["串燒", "宵夜"]`. Put "宵夜" first only for late-night places that sell a bit of everything and have no clear food type.
 - `tags`: 1 to 3. Prefer names already used in `places.json`.
