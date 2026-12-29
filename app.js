@@ -149,8 +149,8 @@ $('root').innerHTML =
   `<header><div class="top"><h1></h1><div class="tools"><button type="button" class="quiet" id="owner" hidden></button><button type="button" class="quiet" id="mode"></button><button type="button" id="add" hidden>新增店家</button></div></div>
 <input id="q" type="search" placeholder="搜尋店名、標籤或備註" aria-label="搜尋">
 <div class="chips" id="cats" role="group" aria-label="大類"></div><div id="filters"><button type="button" class="quiet" id="filteropen" aria-expanded="false" aria-controls="morefilters"></button><div class="chips" id="quick" role="group" aria-label="營業狀態"></div>
-<div id="morefilters"><div class="chips" id="state" role="group" aria-label="每人價格與紀錄"></div><div class="chips" id="cities" role="group" aria-label="地區"></div><div class="chips" id="inlists" role="group" aria-label="Google 地圖清單"></div><button type="button" class="quiet" id="tagopen" aria-expanded="false" aria-controls="tags"></button><div class="chips" id="tags" role="group" aria-label="標籤" hidden></div></div></div></header>
-<main><div id="editbar" hidden><strong id="editmsg" role="status"></strong><div class="tools"><button type="button" id="dl">下載 places.json</button><a id="up" target="_blank" rel="noopener" hidden>上傳到 GitHub</a><button type="button" class="quiet" id="drop">放棄修改</button></div></div><div class="from"><label>出發點<select id="from"></select></label><button type="button" class="quiet" id="gps">用我的位置</button><small id="gpsmsg" role="status">也可以直接點地圖上的位置</small></div>
+<div id="morefilters"><div class="chips" id="state" role="group" aria-label="每人價格與紀錄"></div><div class="chips" id="inlists" role="group" aria-label="Google 地圖清單"></div><button type="button" class="quiet" id="tagopen" aria-expanded="false" aria-controls="tags"></button><div class="chips" id="tags" role="group" aria-label="標籤" hidden></div></div></div></header>
+<main><div id="editbar" hidden><strong id="editmsg" role="status"></strong><div class="tools"><button type="button" id="dl">下載 places.json</button><a id="up" target="_blank" rel="noopener" hidden>上傳到 GitHub</a><button type="button" class="quiet" id="drop">放棄修改</button></div></div><div class="from"><label>縣市<select id="cities"></select></label><label>出發點<select id="from"></select></label><small id="gpsmsg" role="status">也可以直接點地圖上的位置</small></div>
 <p id="gnote" role="status"></p><div id="map" role="group" aria-label="店家地圖"></div><div id="sel" aria-live="polite"></div>
 <div class="bar"><strong id="count" aria-live="polite"></strong><div class="tools"><button type="button" class="quiet" id="near" aria-pressed="false">由近到遠</button><button class="quiet" id="clear">清除篩選</button></div></div><div id="list"></div></main><footer><a href="privacy.html">隱私與資料來源</a></footer>
 <div id="toast" role="status" hidden><span></span><button type="button" hidden>復原</button></div>
@@ -415,6 +415,7 @@ let from = { name: Object.keys(SPOTS)[0], ...Object.values(SPOTS)[0] },
   near = true,
   picked = '',
   fitKey = null,
+  listKey = null,
   shown = [];
 try {
   const f = JSON.parse(store.get('from'));
@@ -924,45 +925,55 @@ function gload(id) {
   });
   at()?.append(c);
 }
-$('gps').onclick = () => {
+const HERE = '我的位置';
+function locate() {
   const m = $('gpsmsg');
   if (!navigator.geolocation) {
     m.textContent = '這個瀏覽器不支援定位。';
-    return;
+    return drawFrom();
   }
   m.textContent = '定位中…';
   navigator.geolocation.getCurrentPosition(
     (g) => {
-      m.textContent = '誤差約 ' + Math.round(g.coords.accuracy) + ' 公尺';
       fitKey = '';
-      setFrom({
-        name: '我的位置',
-        lat: +g.coords.latitude.toFixed(6),
-        lng: +g.coords.longitude.toFixed(6),
-      });
+      setFrom(
+        {
+          name: HERE,
+          lat: +g.coords.latitude.toFixed(6),
+          lng: +g.coords.longitude.toFixed(6),
+        },
+        '誤差約 ' + Math.round(g.coords.accuracy) + ' 公尺',
+      );
     },
     (e) => {
       m.textContent =
         e.code === 1
           ? '沒有取得定位權限，可以直接點地圖上的位置。'
           : '抓不到位置，可以直接點地圖上的位置。';
+      drawFrom(); // back to the starting point still in use
     },
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
   );
-};
-function setFrom(f) {
+}
+function setFrom(f, note = '也可以直接點地圖上的位置') {
   from = f;
+  $('gpsmsg').textContent = note;
   store.set('from', JSON.stringify(f));
   draw();
 }
 function drawFrom() {
-  const n = Object.keys(SPOTS);
-  $('from').innerHTML = [...n, ...(n.includes(from.name) ? [] : [from.name])]
-    .map((v) => `<option${v === from.name ? ' selected' : ''}>${esc(v)}</option>`)
-    .join('');
+  const n = [...new Set([...Object.keys(SPOTS), from.name])];
+  // Choosing the selected option again does nothing, so locating again needs an option of its own.
+  $('from').innerHTML =
+    n
+      .map(
+        (v) => `<option value="${esc(v)}"${v === from.name ? ' selected' : ''}>${esc(v)}</option>`,
+      )
+      .join('') + `<option value="">${from.name === HERE ? '重新定位' : HERE}</option>`;
 }
 $('from').onchange = (e) => {
   const v = e.target.value;
+  if (!v) return locate();
   if (SPOTS[v]) {
     fitKey = '';
     setFrom({ name: v, ...SPOTS[v] });
@@ -2323,7 +2334,11 @@ function draw() {
           .map(([v, ids]) => chip(v, pool().filter((p) => ids.has(p.id)).length, v === inList))
           .join('');
   $('cities').innerHTML =
-    C.length < 2 && !city ? '' : C.map(([v, n]) => chip(v, n, v === city)).join('');
+    '<option value="">全部</option>' +
+    C.map(
+      ([v]) => `<option value="${esc(v)}"${v === city ? ' selected' : ''}>${esc(v)}</option>`,
+    ).join('');
+  $('cities').parentElement.hidden = C.length < 2;
   $('cats').innerHTML =
     chip('', 0, !cat) +
     K.map(([v, n]) =>
@@ -2386,7 +2401,7 @@ function draw() {
     (unsure.length ? `${known} 家營業中，${unsure.length} 家不確定` : hit.length + ' 家店');
   // On narrow screens these filters are folded away, so tell how many are on.
   const folded =
-    tags.length + prices.length + [city, inList, visited, onlyLeft, bin].filter(Boolean).length;
+    tags.length + prices.length + [inList, visited, onlyLeft, bin].filter(Boolean).length;
   $('filteropen').textContent = '篩選' + (folded ? `（${folded}）` : '');
   $('clear').hidden = !(
     city ||
@@ -2415,6 +2430,9 @@ function draw() {
   drawFrom();
   $('near').setAttribute('aria-pressed', near);
   const fk = [city, inList, cat, tags, k, now, prices, visited, onlyLeft, bin, hiding()].join('|');
+  // On wide screens the list scrolls by itself, so a new filter or order starts at its beginning.
+  if (listKey !== fk + near) $('list').scrollTop = 0;
+  listKey = fk + near;
   if (fk !== fitKey) {
     fitKey = fk;
     fit();
@@ -2963,13 +2981,9 @@ $('cats').onclick = (e) => {
     refocus('cats', v);
   }
 };
-$('cities').onclick = (e) => {
-  const b = e.target.closest('button');
-  if (b) {
-    city = b.dataset.v === city ? '' : b.dataset.v;
-    draw();
-    refocus('cities', b.dataset.v);
-  }
+$('cities').onchange = (e) => {
+  city = e.target.value;
+  draw();
 };
 $('inlists').onclick = (e) => {
   const b = e.target.closest('button');
