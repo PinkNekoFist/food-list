@@ -21,7 +21,7 @@ Places you rate with a thumbs down (「拉」) are hidden from your own list and
 
 Once friends can sign in, a menu in front of 「去過」 picks whose marks count: 「我」 (me), 「有人」 (anyone) or one friend. 「去過」 (been there), 「值得再訪」 (worth going again) and 「隱藏不推薦」 (hide the ones rated down) go by that choice, while 「還沒去」 (not yet) is always about you. With 「有人」, one person who has been there or rated the place is enough.
 
-Delete a place only to hide it from everyone. Once a place has been removed from your Google Maps list, its card ends with 「刪除」 (see [When you remove a place from Google Maps](#when-you-remove-a-place-from-google-maps)). To delete any other place, add `?edit` to the address, open the card and press 「從名單刪除」. Deleted places disappear from the page for everyone, but their data is kept and is still public.
+Delete a place only to hide it from everyone. Once a place has been removed from your Google Maps list, its card ends with 「刪除」 (see [When you remove a place from Google Maps](#when-you-remove-a-place-from-google-maps)). To delete any other place, open its card, press 「編輯店家資料」 and then 「刪除」. Deleted places disappear from the page for everyone, but their data is kept and is still public.
 
 You can therefore always undo it, and a scheduled list sync will not add the place back. To remove a place completely, ask your agent.
 

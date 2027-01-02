@@ -2536,8 +2536,7 @@ function open(id, vals) {
   $('save').textContent = '儲存';
   reading = suggesting = null;
   $('dt').textContent = p ? '編輯店家' : '新增店家';
-  // In Cloudflare, only places that no list check covers or that left the list can be deleted here.
-  $('del').hidden = !p || (cloud && !EDIT && p.source !== 'web' && !isLeft(p));
+  $('del').hidden = !p || gone.has(p.id);
   $('del').textContent = '刪除';
   $('msg').textContent = '';
   $('cl').innerHTML = count('city')
